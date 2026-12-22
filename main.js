@@ -1,7 +1,7 @@
 import { purgeLegacy } from "./api.js";
 import { startGate, hideGate, fatalError } from "./gate.js?v=17";
-import { startApp } from "./app.js?v=18";
-import { applySettings, loadPrefs } from "./fx.js";
+import { startApp } from "./app.js?v=19";
+import { applySettings, loadPrefs } from "./fx.js?v=19";
 
 applySettings(loadPrefs());
 purgeLegacy(); // first: wipe the old CV/key from localStorage before anything reads storage

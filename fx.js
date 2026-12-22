@@ -41,6 +41,16 @@ export function changeTheme(id, at) {
     { duration: 480, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: "::view-transition-new(root)" })).catch(() => {});
 }
 
+// Pagina nouă vine puțin din lateral, mereu întreagă: fără transparență și fără să iasă din ecran (marginea are 16 px).
+// La schimbări rapide apare direct, altfel mișcările se calcă una pe alta și pagina clipește.
+let pageMove = null, pageAt = -1000;
+export function pageIn(el, forward) {
+  const now = performance.now(), quick = now - pageAt < 400;
+  pageAt = now;
+  pageMove?.cancel(); pageMove = null;
+  if (quick || !moving()) return;
+  pageMove = el.animate({ transform: [`translateX(${forward ? 16 : -16}px)`, "none"] }, { duration: 200, easing: "cubic-bezier(.2,.8,.25,1)" });
+}
 export function slideIn(el, dx, dy = 0) {
   if (moving()) el.animate({ transform: [`translate(${dx}px,${dy}px)`, "none"], opacity: [.25, 1] }, { duration: 240, easing: "cubic-bezier(.2,.8,.25,1)" });
 }

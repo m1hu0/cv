@@ -9,7 +9,7 @@ import { entryCore, reapplyEdits } from "./cv-merge.js";
 import { cropHTML, startCrop } from "./crop.js";
 import { fillIcons, ic } from "./icons.js";
 import { ACCENTS, ACCENT_NAMES, TEMPLATES, drawFitted } from "./cv-templates.js";
-import { SIZES, THEMES, VOICES, applySettings, changeTheme, moveEntries, play, savePrefs, settings, slideIn } from "./fx.js";
+import { SIZES, THEMES, VOICES, applySettings, changeTheme, moveEntries, pageIn, play, savePrefs, settings } from "./fx.js?v=19";
 
 /* ================================================================ helpers */
 const $ = (s, r = document) => r.querySelector(s);
@@ -356,7 +356,7 @@ function render() {
   else if (tab === "other") v.innerHTML = otherHTML();
   else { v.innerHTML = cvHTML(); renderPreview(); renderThumbs(); }
   $(".nav-pill").style.transform = `translateX(${TABS.indexOf(tab) * 100}%)`;
-  if (shownTab && shownTab !== tab) slideIn(v, TABS.indexOf(tab) > TABS.indexOf(shownTab) ? 34 : -34);
+  if (shownTab && shownTab !== tab) pageIn(v, TABS.indexOf(tab) > TABS.indexOf(shownTab));
   shownTab = tab;
 }
 
@@ -1148,11 +1148,18 @@ function buildPDF(cv = state) {
 /* ================================================================ preview + download */
 function schedulePreview() { if (tab === "cv" && $("#pages")) { clearTimeout(previewTimer); previewTimer = setTimeout(() => renderPreview(), 300); } }
 
+// Ce e deja desenat în pagina „CV”. Cât timp CV-ul nu se schimbă, apare pe loc, fără să fie desenat din nou.
+const drawn = { pages: { key: "" }, thumbs: { key: "", by: {} } };
+const keep = (c) => { c.classList.add("kept"); return c; };
+const still = (ms) => new Promise(r => setTimeout(r, ms));
+
 // Desenează CV-ul (sau o versiune veche, în istoric) în `box`.
 async function renderPreview(box = $("#pages"), cv = state) {
   if (!box) return;
-  const run = box._run = (box._run || 0) + 1;
+  const run = box._run = (box._run || 0) + 1, main = box.id === "pages" && cv === state, key = main ? JSON.stringify(state) : "";
+  if (main && drawn.pages.key === key) { box.replaceChildren(...drawn.pages.list.map(keep)); showPageCount(drawn.pages.list.length); return; }
   try {
+    if (main) { await still(150); if (run !== box._run || !document.body.contains(box)) return; }   // doar trece prin pagină
     await prepareAssets();
     const data = buildPDF(cv).output("arraybuffer");
     const pdf = await pdfjsLib.getDocument({ data }).promise;
@@ -1166,6 +1173,7 @@ async function renderPreview(box = $("#pages"), cv = state) {
       frag.appendChild(c);
     }
     if (run !== box._run || !document.body.contains(box)) return;
+    if (main && JSON.stringify(state) === key) Object.assign(drawn.pages, { key, list: [...frag.children] });
     box.innerHTML = ""; box.appendChild(frag);
     if (box.id === "pages") showPageCount(pdf.numPages);
   } catch (e) {
@@ -1185,17 +1193,25 @@ let thumbRun = 0;
 async function renderThumbs() {
   const run = ++thumbRun; showDesign();
   $(`[data-tpl="${state.design.template}"]`).scrollIntoView({ inline: "center", block: "nearest" });
+  const key = JSON.stringify({ ...state, design: { ...state.design, template: "" } });
+  if (drawn.thumbs.key !== key) Object.assign(drawn.thumbs, { key, by: {} });
+  const have = drawn.thumbs.by;
+  for (const t of TEMPLATES) if (have[t.id]) $(`[data-tpl="${t.id}"] .thumb`)?.replaceChildren(keep(have[t.id]));
   try {
+    const left = TEMPLATES.filter(t => !have[t.id]);
+    if (!left.length) return;
+    await still(150);
+    if (run !== thumbRun || tab !== "cv") return;
     await prepareAssets();
-    for (const t of TEMPLATES) {
-      await new Promise(r => setTimeout(r, 30));
+    for (const t of left) {
+      await still(30);
       const box = $(`[data-tpl="${t.id}"] .thumb`);
       if (run !== thumbRun || !box) return;
       const pdf = await pdfjsLib.getDocument({ data: buildPDF({ ...state, design: { ...state.design, template: t.id } }).output("arraybuffer") }).promise;
       const page = await pdf.getPage(1), c = document.createElement("canvas"), vp = page.getViewport({ scale: 122 * Math.min(2, window.devicePixelRatio || 1) / 595 });
       c.width = vp.width; c.height = vp.height;
       await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; pdf.destroy();
-      if (run === thumbRun) box.replaceChildren(c);
+      if (run === thumbRun) { have[t.id] = c; box.replaceChildren(c); }
     }
   } catch (e) { console.error(e); }
 }
