@@ -6,6 +6,7 @@ import { askPinAgain } from "./gate.js?v=17";
 import { LANGS, designOf, isTranslated as translatedTo, pdfPersonal, pdfText, personalKey, sig, tooLong } from "./cv-model.js";
 import { TARGETS, capital, inLang, labelsOf, langOf, languageName, upper, withLang } from "./cv-langs.js";
 import { entryCore, reapplyEdits } from "./cv-merge.js";
+import { cropHTML, startCrop } from "./crop.js";
 import { fillIcons, ic } from "./icons.js";
 import { ACCENTS, ACCENT_NAMES, TEMPLATES, drawFitted } from "./cv-templates.js";
 import { SIZES, THEMES, VOICES, applySettings, changeTheme, moveEntries, play, savePrefs, settings, slideIn } from "./fx.js";
@@ -508,7 +509,7 @@ document.addEventListener("change", ev => {
     const set = new Set(state.driving); t.checked ? set.add(t.dataset.lic) : set.delete(t.dataset.lic);
     state.driving = LICENCES.filter(c => set.has(c)); commit();
   }
-  else if (t.id === "photoIn" && t.files[0]) loadPhoto(t.files[0]);
+  else if (t.id === "photoIn" && t.files[0]) { loadPhoto(t.files[0]); t.value = ""; }   // aceeași poză poate fi aleasă din nou
 });
 
 document.addEventListener("click", async ev => {
@@ -597,13 +598,15 @@ async function quickTranslate(kind, i) {
 function loadPhoto(file) {
   const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => {
-    const s = Math.min(img.width, img.height), size = 400;
-    const c = document.createElement("canvas"); c.width = c.height = size;
-    c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-    snapshot(); state.personal.photo = c.toDataURL("image/jpeg", 0.85);
-    URL.revokeObjectURL(url); commit(); toast("Am pus poza.");
+    showModal(cropHTML);
+    const crop = startCrop(img), done = () => { closeModal(); URL.revokeObjectURL(url); };
+    $("#mNo").onclick = done;
+    $("#cropOk").onclick = () => {
+      const photo = crop();
+      snapshot(); state.personal.photo = photo; done(); commit(); play("mark"); toast("Am pus poza.");
+    };
   };
-  img.onerror = () => toast("Nu am putut deschide poza. Încearcă alta.");
+  img.onerror = () => { URL.revokeObjectURL(url); toast("Nu am putut deschide poza. Încearcă alta."); };
   img.src = url;
 }
 

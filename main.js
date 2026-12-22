@@ -1,6 +1,6 @@
 import { purgeLegacy } from "./api.js";
 import { startGate, hideGate, fatalError } from "./gate.js?v=17";
-import { startApp } from "./app.js?v=17";
+import { startApp } from "./app.js?v=18";
 import { applySettings, loadPrefs } from "./fx.js";
 
 applySettings(loadPrefs());

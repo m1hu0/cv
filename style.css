@@ -123,6 +123,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--main);outline-of
 .photo-row{display:flex;align-items:center;gap:var(--s2)}
 .photo-row img,.photo-none{width:96px;height:96px;border-radius:50%;object-fit:cover;flex:none}
 .photo-none{display:grid;place-items:center;background:var(--tint);color:var(--muted)}
+/* Decuparea pozei: cercul luminos e ce apare în CV. */
+.crop{position:relative;width:100%;max-width:min(400px,56vh);aspect-ratio:1;align-self:center;overflow:hidden;border-radius:var(--r2);background:var(--tint);touch-action:none;cursor:grab;user-select:none}
+.crop:active{cursor:grabbing}
+.crop img{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
+.crop::after{content:"";position:absolute;inset:0;border:2px solid #fff;border-radius:50%;outline:200px solid rgba(10,11,12,.6);pointer-events:none}
+input[type=range]{width:100%;height:48px;accent-color:var(--main)}
 .langrow{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);border-radius:var(--r2);background:var(--surface)}
 .levels{display:flex;flex-direction:column;gap:var(--s1)}
 .levels>div{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}
