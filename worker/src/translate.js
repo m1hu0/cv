@@ -2,11 +2,13 @@ import { json } from "./index.js";
 import { requireSession } from "./auth.js";
 import { audit } from "./db.js";
 
-const GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"];
+// Workers AI: free with the Cloudflare account (10,000 neurons a day, shared with the Android app's worker), no key.
+const MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/openai/gpt-oss-120b"];
+const MAX_TOKENS = 3000;
 const DAILY_LIMIT = 300;
 const MAX_INPUT_BYTES = 8192;
 const MAX_LINES = 50;
-const GEMINI_TIMEOUT_MS = 20000;
+const AI_TIMEOUT_MS = 35000; // for both models together; the client gives up at 45 s
 
 const ENTRY_KEYS = ["role", "employer", "place", "subtitle", "lines"];
 const PERSONAL_KEYS = ["name", "birth", "nationality", "phone", "email", "address"];
@@ -103,38 +105,32 @@ async function takeSlot(env) {
   return row !== null;
 }
 
-// Returns { text } on success, or { fail: "server" | "unavailable" }.
-async function callGemini(env, prompt) {
-  for (const model of GEMINI_MODELS) {
-    let res;
+const withTimeout = (p, ms) => {
+  let t;
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("timeout")), ms); })]).finally(() => clearTimeout(t));
+};
+
+// Returns { out } (an object or text) on success, or { fail: "limit" | "unavailable" }.
+async function askModel(env, prompt) {
+  const until = Date.now() + AI_TIMEOUT_MS;
+  for (const model of MODELS) {
     try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-        }),
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-      });
-    } catch {
-      continue; // network error or timeout: try the next model
+      const r = await withTimeout(env.AI.run(model, {
+        messages: [{ role: "user", content: prompt }], temperature: 0.1, max_tokens: MAX_TOKENS,
+        response_format: { type: "json_object" },
+        ...(model === MODELS[0] ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+      }), Math.max(1, model === MODELS[0] ? AI_TIMEOUT_MS * 0.6 : until - Date.now()));
+      return { out: r?.response ?? r?.choices?.[0]?.message?.content ?? "" };
+    } catch (e) {
+      if (/4006|3036|daily free allocation|neurons/i.test(String(e?.message || ""))) return { fail: "limit" }; // today's free quota is used up
+      // anything else: try the next model
     }
-    if (res.ok) {
-      const j = await res.json().catch(() => null);
-      const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || "").join("");
-      return { text };
-    }
-    const msg = await res.json().then((b) => b?.error?.message || "", () => "");
-    if (res.status === 403 || (res.status === 400 && /api key/i.test(msg))) return { fail: "server" };
-    // 404 / 429 / anything else: try the next model
   }
   return { fail: "unavailable" };
 }
 
-function parseOutput(text, req) {
-  let out;
-  try { out = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { return null; }
+function parseOutput(out, req) {
+  if (!isObj(out)) try { out = JSON.parse(String(out).replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")); } catch { return null; }
   if (!isObj(out)) return null;
   const str = (v) => (typeof v === "string" ? v.trim() : "");
   if (req.kind === "personal") return Object.fromEntries(Object.keys(req.input).map((k) => [k, str(out[k])]));
@@ -145,6 +141,21 @@ function parseOutput(text, req) {
   };
 }
 
+function promptFor(r) {
+  if (r.kind === "personal") return r.to ? privatePrompt(r.input, r.to) : personalPrompt(r.input);
+  const rules = !r.to || r.to === "en" ? RULES + "\n" + styleRule(r.section, r.current) : otherRules(TARGETS[r.to], r.section, r.current);
+  return rules + "\n\nInput (Romanian):\n" + JSON.stringify(r.input, null, 1);
+}
+
+// Translates a validated request: { out } or { fail }.
+export async function translate(env, r) {
+  const a = await askModel(env, promptFor(r));
+  if (a.fail) return a;
+  const out = parseOutput(a.out, r);
+  return out ? { out } : { fail: "bad_output" };
+}
+const STATUS = { limit: 429, unavailable: 503, bad_output: 502 };
+
 const session = (fn) => async (req, env, ctx) => {
   const s = await requireSession(req, env);
   return s instanceof Response ? s : fn(req, env, ctx, s);
@@ -154,20 +165,9 @@ export const routes = {
   "POST /translate": session(async (req, env, { body }, s) => {
     const r = validate(body);
     if (!r) return json(400, { error: "bad_input" });
-    if (typeof env.GEMINI_KEY !== "string" || !env.GEMINI_KEY) return json(500, { error: "server" });
     if (!(await takeSlot(env))) return json(429, { error: "limit" });
-
-    const rules = !r.to || r.to === "en" ? RULES + "\n" + styleRule(r.section, r.current) : otherRules(TARGETS[r.to], r.section, r.current);
-    const prompt = r.kind === "personal"
-      ? (r.to ? privatePrompt(r.input, r.to) : personalPrompt(r.input))
-      : rules + "\n\nInput (Romanian):\n" + JSON.stringify(r.input, null, 1);
-    const g = await callGemini(env, prompt);
-    if (g.fail) {
-      await audit(env, "translate", s.deviceId, false);
-      return g.fail === "server" ? json(500, { error: "server" }) : json(503, { error: "unavailable" });
-    }
-    const out = parseOutput(g.text, r);
-    await audit(env, "translate", s.deviceId, out !== null);
-    return out ? json(200, out) : json(502, { error: "bad_output" });
+    const { out, fail } = await translate(env, r);
+    await audit(env, "translate", s.deviceId, !fail);
+    return fail ? json(STATUS[fail], { error: fail }) : json(200, out);
   }),
 };

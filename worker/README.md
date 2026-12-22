@@ -14,9 +14,8 @@ Tokenul admin sta in `%USERPROFILE%\.cv-admin\token` (in afara proiectului; poat
 6. `node admin.mjs init-token` - genereaza tokenul admin, il trimite la Cloudflare si il salveaza local
 7. `node admin.mjs init-data-key --force` - genereaza cheia de criptare direct in Cloudflare (nu se afiseaza, nu se salveaza).
    Inainte verifica pe server ca nu exista nicio versiune; daca exista, refuza. **Se ruleaza o singura data, niciodata din nou** (vezi „Recuperare”).
-8. Secretele scrise de tine:
-   - `npx wrangler secret put GEMINI_KEY` - o cheie **NOUA** din Google AI Studio, restrictionata in Google Cloud doar la
-     „Generative Language API”. **Sterge cheia veche**: a stat in browsere si in linkuri, deci trebuie considerata furata.
+8. Traducerea merge cu Workers AI, inclus gratuit in contul Cloudflare (10.000 neuroni pe zi, impartiti cu aplicatia Android). Nu cere cheie.
+   Secretul scris de tine:
    - `npx wrangler secret put CONTACT_TEXT` - ex. `Sună-l pe Andrei: 07xx xxx xxx`.
      Pe telefon apare asa: „{contact}. Spune-i că ai terminat.” (deci fara punct la final).
 9. In site: pune adresa Worker-ului in `api.js` (`API_BASE`, in locul `https://cv-api.REPLACE_AT_DEPLOY.workers.dev`)

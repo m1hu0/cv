@@ -10,3 +10,6 @@ binding = "DB"
 database_name = "cv"
 database_id = "d7710928-d90b-4d55-8cac-2262b2478c1c"
 migrations_dir = "migrations"
+
+[ai]
+binding = "AI"

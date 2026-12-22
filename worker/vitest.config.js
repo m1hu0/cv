@@ -7,13 +7,13 @@ export default defineConfig(async () => {
   return {
     plugins: [
       cloudflareTest({
+        remoteBindings: false, // tests never go online
         wrangler: { configPath: "./wrangler.toml" },
         miniflare: {
           bindings: {
             TEST_MIGRATIONS: migrations,
             DATA_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
             ADMIN_TOKEN: "test-admin-token-0123456789abcdef0123456789",
-            GEMINI_KEY: "test-gemini-key",
             CONTACT_TEXT: "test contact",
             ALLOWED_ORIGIN: "http://localhost:8000",
           },
