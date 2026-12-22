@@ -64,6 +64,32 @@ describe("POST /translate", () => {
     expect(outText(0)).toContain("personal-details");
   });
 
+  it("to: English keeps the English rules, another language gets its own", async () => {
+    expect((await s.post("/translate", entry({ to: "en" }))).status).toBe(200);
+    expect(outText(0)).toContain("American spelling");
+    expect(outText(0)).toContain("PAST job");
+    expect((await s.post("/translate", entry({ to: "de", current: true }))).status).toBe(200);
+    expect(outText(1)).toContain("professional German");
+    expect(outText(1)).toContain("CURRENT job");
+    expect(outText(1)).not.toContain("American spelling");
+  });
+
+  it("personal with to: only nationality and address, in and out", async () => {
+    responder = () => gem({ nationality: "Rumänisch", address: "Rumänien", name: "x" });
+    const r = await s.post("/translate", { to: "de", kind: "personal", input: { nationality: "Română", address: "România" } });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ nationality: "Rumänisch", address: "Rumänien" });
+    expect(outText(0)).toContain("into German");
+  });
+
+  it("bad to -> 400, no outbound call", async () => {
+    for (const to of ["xx", "ro", "", 5, null, "toString", "__proto__"]) {
+      expect((await s.post("/translate", entry({ to }))).status).toBe(400);
+    }
+    expect((await s.post("/translate", { to: "de", kind: "personal", input: personalIn })).status).toBe(400);
+    expect(calls.length).toBe(0);
+  });
+
   it("bad input -> 400 bad_input, no outbound call, no count", async () => {
     const e = entry();
     const bad = [

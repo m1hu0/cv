@@ -30,7 +30,7 @@ function show(...nodes) {
   const g = gateEl();
   g.hidden = false;
   document.body.classList.add("gated");
-  g.replaceChildren(h("main", { class: "gate-card" }, nodes));
+  g.replaceChildren(h("main", { class: "gate-card" }, h("img", { class: "gate-logo", src: "img/icon.svg", alt: "" }), nodes));
   const f = g.querySelector("[autofocus]");
   if (f) f.focus();
   window.scrollTo(0, 0);
@@ -43,7 +43,7 @@ const title = (t) => h("h2", { tabindex: "-1" }, t);
 const para = (t, cls) => h("p", { class: cls || "gate-p" }, t);
 const err = (t) => h("div", { class: "err-box", role: "alert" }, t);
 const ok = (t) => h("div", { class: "ok-box", role: "status" }, t);
-const btn = (label, onclick, cls = "btn-blue", extra) =>
+const btn = (label, onclick, cls = "btn-main", extra) =>
   h("button", { type: "button", class: "btn btn-big btn-block " + cls, onclick, ...extra }, label);
 const pic = (src, alt) => h("img", { class: "howto", src, alt });
 const sentence = (s) => (/[.!?]$/.test(s) ? s : s + ".");
@@ -66,11 +66,11 @@ function notConfigured() {
 const retryBtn = (retry, cls) => btn("Încearcă din nou", () => { busy(); retry(); }, cls);
 
 function offlineScreen(retry) {
-  show(title("Nu ai internet"), err("Nu ai internet. Încearcă din nou."), retryBtn(retry, "btn-green"));
+  show(title("Nu ai internet"), err("Nu ai internet. Încearcă din nou."), retryBtn(retry, "btn-main"));
 }
 
 function genericError(retry) {
-  show(title("Ceva nu a mers"), err("Ceva nu a mers. Încearcă din nou."), retryBtn(retry, "btn-green"));
+  show(title("Ceva nu a mers"), err("Ceva nu a mers. Încearcă din nou."), retryBtn(retry, "btn-main"));
 }
 
 // Start-up failed after the gate (e.g. the editor could not start): reload is the only way on.
@@ -94,7 +94,7 @@ function pendingScreen(ctx, contact, note) {
     title("Gata!"),
     ok((c ? sentence(c) + " " : "") + "Spune-i că ai terminat."),
     note ? err(note) : null,
-    btn("Verifică din nou", () => recheck(ctx), "btn-green"),
+    btn("Verifică din nou", () => recheck(ctx), "btn-main"),
   );
 }
 
@@ -155,7 +155,7 @@ function pinScreen(ctx, message, pairCode) {
     input,
     h("label", { class: "check", for: "pinShow" }, showBox, "Arată PIN-ul"),
     message ? err(message) : null,
-    h("button", { type: "submit", class: "btn btn-big btn-block btn-green gate-go" }, "Continuă"),
+    h("button", { type: "submit", class: "btn btn-big btn-block btn-main gate-go" }, "Continuă"),
   );
   const attempt = async () => {
     const pin = input.value;
@@ -221,7 +221,7 @@ function pairDead(why) {
     title("Nu merge cu acest link"),
     err(why),
     para("Cere un link nou. " + (knownContact ? sentence(knownContact) : "")),
-    paired ? btn("Intră în CV ca până acum", () => { busy(); location.reload(); }, "btn-green") : null,
+    paired ? btn("Intră în CV ca până acum", () => { busy(); location.reload(); }, "btn-main") : null,
   );
 }
 
@@ -241,10 +241,10 @@ function installScreen(next) {
             installPrompt = null;
             next();
           },
-          "btn-blue",
+          "btn-main",
         )
       : null,
-    btn("Mai departe", next, installPrompt ? "btn-light" : "btn-green"),
+    btn("Mai departe", next, installPrompt ? "btn-light" : "btn-main"),
   );
 }
 
@@ -253,15 +253,15 @@ function iosHop(code) {
   const step = (n, t, body, ...rest) => [h("p", { class: "step" }, "Pasul " + n + " din 4"), title(t), body, ...rest];
   const s4 = () =>
     show(
-      ...step(4, "Deschide iconița CV", para("Ieși din Safari și apasă iconița CV de pe ecranul telefonului."), pic("img/howto-ios-3.svg", "Ecranul principal cu iconița albastră CV")),
+      ...step(4, "Deschide iconița CV", para("Ieși din Safari și apasă iconița CV de pe ecranul telefonului."), pic("img/howto-ios-3.svg", "Ecranul principal cu iconița CV")),
     );
   const s3 = () =>
     show(
-      ...step(3, "Adaugă pe ecranul principal", para("Alege „Adaugă pe ecranul principal”, apoi apasă „Adaugă”."), pic("img/howto-ios-2.svg", "Lista cu opțiunea Adaugă pe ecranul principal"), btn("Am făcut asta", s4, "btn-green")),
+      ...step(3, "Adaugă pe ecranul principal", para("Alege „Adaugă pe ecranul principal”, apoi apasă „Adaugă”."), pic("img/howto-ios-2.svg", "Lista cu opțiunea Adaugă pe ecranul principal"), btn("Am făcut asta", s4, "btn-main")),
     );
   const s2 = () =>
     show(
-      ...step(2, "Apasă Partajează", para("Jos, în mijloc, e butonul pătrat cu săgeată în sus."), pic("img/howto-ios-1.svg", "Telefonul cu butonul Partajează evidențiat"), btn("Am apăsat", s3, "btn-green")),
+      ...step(2, "Apasă Partajează", para("Jos, în mijloc, e butonul pătrat cu săgeată în sus."), pic("img/howto-ios-1.svg", "Telefonul cu butonul Partajează evidențiat"), btn("Am apăsat", s3, "btn-main")),
     );
   const copy = async () => {
     try {
@@ -270,11 +270,11 @@ function iosHop(code) {
     } catch {
       show(
         ...step(1, "Copiază codul", para("Nu am putut copia singur. Ține apăsat pe cod, alege „Selectează tot”, apoi „Copiază”."), h("input", { type: "text", readonly: true, value: code, class: "code-box", "aria-label": "Cod" })),
-        btn("Am copiat", s2, "btn-green"),
+        btn("Am copiat", s2, "btn-main"),
       );
     }
   };
-  show(...step(1, "Copiază codul", para("Apasă butonul. Codul se copiază singur."), btn("Copiază codul", copy, "btn-green")));
+  show(...step(1, "Copiază codul", para("Apasă butonul. Codul se copiază singur."), btn("Copiază codul", copy, "btn-main")));
 }
 
 // ---------- installed iOS app without a key: paste the code ----------
@@ -300,7 +300,7 @@ function pasteScreen(ctx, message) {
       } catch {
         pasteScreen(ctx, "Nu pot lipi singur. Scrie sau lipește codul în căsuța de jos.");
       }
-    }, "btn-green"),
+    }, "btn-main"),
     h("label", { for: "codeIn", class: "lbl gate-or" }, "Sau lipește codul aici"),
     field,
     btn("Continuă", () => go(field.value), "btn-light"),
